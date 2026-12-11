@@ -89,15 +89,11 @@ int String::Size() const {
     return size_;
 }
 int String::Capacity() const {
-    return size_;
+    return capacity_;
 }
 
 void String::expand(int new_capacity) {
-    if (capacity_ == 0) {
-        if (new_capacity < 1) {
-            new_capacity = 1;
-        }
-    } //костыль чтобы когда у пустого объекта вызывался экспенд он мог увеличить капасити даже если передает расширение по мультипликатору 
+    new_capacity = new_capacity == 0 ? 1 : new_capacity;
     if (capacity_ >= new_capacity) {
         return;
     }
@@ -121,6 +117,10 @@ void String::PushBack(char c) {
     return;
 }
 void String::PopBack() {
+    if (size_ == 0)
+    {
+        return;
+    }
     --size_;
     data_[size_] = '\0';
 }
@@ -180,7 +180,7 @@ std::istream& operator >> (std::istream& is, String& str) {
     char c;
     String temp;
     while(is.get(c)) {
-        if (c == '\n') {
+        if (c == '\n' || c == ' ' || c == '\t' || c == '\r' || c == '\v' || c == '\f') {
             break;
         }
         temp.PushBack(c);
@@ -217,35 +217,21 @@ String operator + (const String& lhs, const char rhs) {
     result += rhs;
     return result;
 }
-String operator + (const String& lhs, const char* rhs) {
-    String result = lhs;
-    result += rhs;
-    return result;
-}
 String operator + (const char lhs, const String& rhs){
     String result(1, lhs);
     result += rhs;
     return result;
 }
-String operator + (const char* lhs, const String& rhs){
-    String result(lhs);
-    result += rhs;
-    return result;
-}
 
+int* String::prefix_arr_4_find(const String& substr) const {
+    // int* prefix = new int[substr.Length()];
+    int* prefix = static_cast<int*>(std::malloc(sizeof(int) * substr.Length()));
 
-int String::Find(const String& substr) const {
-    if (substr.Length() == 0) {
-        return Length();
-    }
-
-    //пришлось здесь НАГОВНИТЬ потому что в гугл тестах видимо нельзя в методе find НИЧЕГО создавать на куче
-    int prefix[substr.Length()];
-    for (int i = 0; i < substr.Length(); i++) {
+    for (size_t i = 0; i < substr.Length(); i++) {
         prefix[i] = 0;
     }
 
-    for (int i = 1; i < substr.Length(); i++) {
+    for (size_t i = 1; i < substr.Length(); i++) {
         int k = prefix[i - 1];
         while(k > 0 && (substr[k] != substr[i])) {
             k = prefix[k - 1];
@@ -255,24 +241,32 @@ int String::Find(const String& substr) const {
         }
         prefix[i] = k;
     }
+    return prefix;
+}
 
-    int j = 0;
-    for (int i = 0; i < Length(); i++) {
+int String::Find(const String& substr) const {
+    if (substr.Length() == 0) {
+        return Length();
+    }
+
+    int* prefix = prefix_arr_4_find(substr);
+
+    size_t j = 0;
+    for (size_t i = 0; i < Length(); i++) {
         while (substr[j] != (*this)[i] && j > 0) {
             j = prefix[j - 1];
         }
         if (substr[j] == (*this)[i]) {
             j++;
-            
-
         }
         if (j == substr.Length()) {
-            
+            // delete prefix;
+            std::free(prefix);
             return (i - substr.Length() + 1);
         }
-        
     }
-    
+    // delete prefix;
+    std::free(prefix);
     return Length();
 }
 
@@ -283,21 +277,7 @@ int String::Rfind(const String& substr) const {
         return Length();
     }
 
-    int prefix[substr.Length()];
-    for (int i = 0; i < substr.Length(); i++) {
-        prefix[i] = 0;
-    }
-
-    for (int i = 1; i < substr.Length(); i++) {
-        int k = prefix[i - 1];
-        while(k > 0 && (substr[k] != substr[i])) {
-            k = prefix[k - 1];
-        }
-        if (substr[k] == substr[i]) {
-            k += 1;
-        }
-        prefix[i] = k;
-    }
+    int* prefix = prefix_arr_4_find(substr);
 
     int j = 0;
     int result = Length();
@@ -307,15 +287,15 @@ int String::Rfind(const String& substr) const {
         }
         if (substr[j] == (*this)[i]) {
             j++;
-            
-
         }
         if (j == substr.Length()) {
             result = (i - substr.Length() + 1);
             j = prefix[j - 1];
-        }
-        
+        }   
     }
+
+    // delete prefix;
+    std::free(prefix);
     return result;
 }
 
@@ -334,15 +314,8 @@ String String::Substr(int start, int count) const {
         count = size_ - start;
     }
     char tmp[count + 1];
-    for (int i = 0; i < count; i++) {
-        tmp[i] = (*this)[start + i];
-    } 
+    std::move(data_ + start, data_ + start + count, tmp);
     tmp[count] = '\0';
     return String(tmp);
 }
 
-// String::String(String&& other) : size_(other.size_), capacity_(other.capacity_), data_(other.data_) {
-//     other.data_ = nullptr;
-//     other.size_ = 0;
-//     other.capacity_ = 0;
-// }

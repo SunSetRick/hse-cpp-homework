@@ -13,6 +13,7 @@ private:
     void expand(int new_capacity);
     void expand();
 
+    int* prefix_arr_4_find(const String& substr) const;
 public:
     String();
     String(const char* c_str);
